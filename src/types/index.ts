@@ -1,7 +1,7 @@
-import type { PluginSubscriber, Store } from "pinia-plugin-subscription/helpers";
 import type { StateTree } from "pinia";
 import type { Comparison } from "../types/comparison";
-import type { ParentStoreInterface, ParentStore as ParentStoreType, ParentStoreResult } from "../types/plugin";
+import type { ParentStore as ParentStoreType } from "../types/plugin";
+import type ParentStore from "../plugins/parentStore"
 import type { ParentStoreOptions } from "../types/store";
 
 
@@ -10,22 +10,6 @@ export type {
     ExtendedStoreOptions,
     ParentStoreOptions
 } from "./store";
-
-export declare class ParentStore<
-    TStore extends object = Record<string, never>,
-    TState extends StateTree = StateTree
-> implements ParentStoreInterface<TStore, TState> {
-    private _storeConstructor;
-    private _id;
-    private _storeOptions?;
-    get id(): string;
-    get options(): import("./store").ParentStoreOptions | undefined;
-    constructor(id: string, store: ParentStoreType<TStore, TState>, storeOptions?: import("./store").ParentStoreOptions);
-    build(childId?: string): ParentStoreResult<TStore, TState>;
-}
-declare class StoreExtension extends Store { }
-declare class ExtendsPiniaStoreClass extends PluginSubscriber<StoreExtension> { }
-export declare const ExtendsPiniaStore: ExtendsPiniaStoreClass;
 
 /**
  * Stores

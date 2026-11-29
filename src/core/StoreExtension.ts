@@ -1,9 +1,9 @@
 import { computed, isRef, toRef } from "vue";
-import { isEmpty, Store, traceGroups } from "pinia-plugin-subscription/helpers";
+import { isEmpty, EnhancedStore, traceGroups } from "pinia-plugin-subscription/helpers";
 import ParentStore from "../plugins/parentStore"
 import { pluginName } from "../utils/constants";
 import type { StateTree, Store as PiniaStore } from "pinia";
-import type { CustomStore, PluginStoreOptions, StoreOptionsExtensions } from "pinia-plugin-subscription/types";
+import type { CustomStore } from "pinia-plugin-subscription/types";
 import type { ParentStore as ParentStoreType, ParentStoreInterface } from "../types/plugin";
 import type { ExtendedStoreOptions, ParentStoreOptions } from "../types/store";
 
@@ -15,10 +15,10 @@ type DynamicState = StateTree & Record<string, unknown>
 
 const isProd = import.meta.env.PROD
 
-export default class StoreExtension extends Store {
+export default class StoreExtension extends EnhancedStore {
     private _actionSeq = 0
-    protected override _className: string = 'StoreExtension'
-    private _extendedActions: Set<string>
+    protected override _name: string = 'StoreExtension'
+    private _extendedActions?: Set<string>
     private _parentsStores: CustomStore<Record<string, never>, StateTree>[] = []
     private _parentsStoresOptionsMap: Map<string, ParentStoreOptions> = new Map<string, ParentStoreOptions>()
     protected static override _requiredKeys?: string[] | undefined = ['parentsStores']
@@ -29,7 +29,7 @@ export default class StoreExtension extends Store {
     }
 
     get extendedActions(): Set<string> {
-        return this._extendedActions
+        return this._extendedActions as Set<string>
     }
 
     private get extensionOptions(): ExtendedStoreOptions {
@@ -52,18 +52,6 @@ export default class StoreExtension extends Store {
 
     get propertiesToRename(): Record<string, string> | undefined {
         return this.extensionOptions.propertiesToRename
-    }
-
-
-    constructor(
-        store: PiniaStore,
-        options: PluginStoreOptions & StoreOptionsExtensions
-    ) {
-        super(store, options)
-
-        this._extendedActions = this.initExtendedActions()
-        this.extendsStore()
-        this.augmentStore()
     }
 
 
@@ -270,6 +258,12 @@ State property "${childStoreKey}" of "${storeToExtend.$id ?? 'unknown store'}" i
 
     protected static hasRequiredKeys(options: Record<string, unknown>): boolean {
         return !isEmpty(options?.parentsStores)
+    }
+
+    protected override init(): void {
+        this._extendedActions = this.initExtendedActions()
+        this.extendsStore()
+        this.augmentStore()
     }
 
     private initExtendedActions(): Set<string> {
