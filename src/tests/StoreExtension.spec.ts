@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createParentStore } from '../utils/parentStoreFactory'
 
-const { getEnhancedStoreMock, isOptionApiMock } = vi.hoisted(() => ({
-  getEnhancedStoreMock: vi.fn(),
-  isOptionApiMock: vi.fn(() => false)
+const { getEnhancedStoreMock } = vi.hoisted(() => ({
+  getEnhancedStoreMock: vi.fn()
 }))
 
 // Mocks pour éviter d'avoir à charger les packages externes
@@ -19,25 +18,37 @@ vi.mock('pinia-plugin-subscription', () => {
 })
 
 vi.mock('pinia-plugin-subscription/helpers', () => ({
-  Store: class Store {
+  isEmpty: (value: any) => !value || Object.keys(value).length === 0,
+  traceGroups: { reset: () => 'reset' },
+  EnhancedStore: class EnhancedStore {
     store: any
     options: any
     state: any
-    _className = 'Store'
+    _className = 'EnhancedStore'
 
-    constructor(store: any, options: any) {
+    constructor(store: any, enhancedOptions: any) {
       this.store = store
-      this.options = options || {}
+      this.options = enhancedOptions?.storeOptions ?? {}
       this.state = store.$state ?? {}
       this.store._customProperties = this.store._customProperties ?? new Set()
     }
 
     addSubscription() { /* no-op */ }
+    static customizeStore(store: any, enhancedOptions: any) {
+      const storeOptions = enhancedOptions?.storeOptions ?? {}
+      if (!this.hasRequiredKeys(storeOptions)) return
+
+      const instance = new this(store, enhancedOptions)
+      instance.init()
+      return instance
+    }
+    static hasRequiredKeys(_options: any) { return true }
     hasDeniedFirstChar() { return false }
+    init() { /* no-op */ }
     storeHas(key: string) { return key in this.store }
     stateHas(key: string) { return key in this.state }
-    isOptionApi() { return isOptionApiMock() }
-    getValue(value: any) { return value && value.value !== undefined ? value.value : value }
+    isOptionApi() { return this.store._isOptionsAPI === true }
+    getValue(value: any) { return value?.__v_isRef ? value.value : value }
     trace(namespace: string, payload?: any) { /* no-op */ }
   }
 }))
@@ -47,19 +58,24 @@ vi.mock('pinia-plugin-action-flow', () => ({ ActionsFlows: class ActionsFlows { 
 import StoreExtension from '../core/StoreExtension'
 import { ParentStore } from '../types/plugin'
 
+function createStoreExtension(store: any, options: any) {
+  return StoreExtension.customizeStore(store, { storeOptions: options } as any)
+}
+
 describe('StoreExtension', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getEnhancedStoreMock.mockReset()
-    isOptionApiMock.mockReset()
-    isOptionApiMock.mockReturnValue(false)
   })
 
   it('initExtendedActions merges defaults and provided actions', () => {
     const store = { $id: 'child', _customProperties: new Set(), $state: {} }
-    const options = { actionsToExtends: ['myCustom'] }
+    const options = {
+      parentsStores: [{ build: () => ({ $state: {} }) }],
+      actionsToExtends: ['myCustom']
+    }
 
-    const ext = new StoreExtension(store as any, options as any)
+    const ext = createStoreExtension(store, options)
 
     expect(ext.extendedActions.has('myCustom')).toBeTruthy()
     // defaults
@@ -90,7 +106,7 @@ describe('StoreExtension', () => {
       actionsToExtends: ['say']
     }
 
-    new StoreExtension(childStore, options)
+    createStoreExtension(childStore, options)
 
     expect(childStore.say()).toBeUndefined()
     expect(calls).toEqual(['parent', 'child'])
@@ -122,7 +138,7 @@ describe('StoreExtension', () => {
       actionsToExtends: ['say']
     }
 
-    new StoreExtension(childStore, options)
+    createStoreExtension(childStore, options)
 
     expect(childStore.say()).toBeUndefined()
     expect(calls).toEqual(['parent', 'child'])
@@ -154,7 +170,7 @@ describe('StoreExtension', () => {
       actionsToExtends: ['say']
     }
 
-    new StoreExtension(childStore, options)
+    createStoreExtension(childStore, options)
 
     expect(childStore.say()).toBeUndefined()
     expect(calls).toEqual(['parent', 'child'])
@@ -182,10 +198,10 @@ describe('StoreExtension', () => {
       }
     }
 
-    new StoreExtension(childStore, {
+    createStoreExtension(childStore, {
       parentsStores: [{ build: () => parent }],
       actionsToExtends: ['save']
-    } as any)
+    })
 
     const result = childStore.save()
 
@@ -215,10 +231,10 @@ describe('StoreExtension', () => {
       save: childAction
     }
 
-    new StoreExtension(childStore, {
+    createStoreExtension(childStore, {
       parentsStores: [{ build: () => parent }],
       actionsToExtends: ['save']
-    } as any)
+    })
 
     childStore.save()
 
@@ -226,8 +242,6 @@ describe('StoreExtension', () => {
   })
 
   it('applies the wrapper\'s own dynamic `this` to both parent and child actions in Option API mode', () => {
-    isOptionApiMock.mockReturnValue(true)
-
     const parent = {
       $state: {},
       save(this: any) {
@@ -238,15 +252,16 @@ describe('StoreExtension', () => {
       $id: 'child',
       _customProperties: new Set(),
       $state: {},
+      _isOptionsAPI: true,
       save(this: any) {
         this.childCalled = true
       }
     }
 
-    new StoreExtension(childStore, {
+    createStoreExtension(childStore, {
       parentsStores: [{ build: () => parent }],
       actionsToExtends: ['save']
-    } as any)
+    })
 
     childStore.save()
 
@@ -268,7 +283,7 @@ describe('StoreExtension', () => {
       actionsToRename: { newAction: 'renamedNew' }
     }
 
-    const ext = new StoreExtension(childStore, options)
+    const ext = createStoreExtension(childStore, options)
 
     expect(typeof childStore.renamedNew).toBe('function')
     expect(childStore._customProperties.has('renamedNew')).toBeTruthy()
@@ -288,7 +303,7 @@ describe('StoreExtension', () => {
       propertiesToRename: { count: 'renamedCount' }
     }
 
-    const ext = new StoreExtension(childStore, options)
+    const ext = createStoreExtension(childStore, options)
 
     // parent object duplicated as computed
     expect(childStore.parentObj).toBeDefined()
@@ -314,9 +329,9 @@ describe('StoreExtension', () => {
 
     const childStore: any = { $id: 'child', _customProperties: new Set(), $state: {} }
 
-    new StoreExtension(childStore, {
+    createStoreExtension(childStore, {
       parentsStores: [{ build: () => parent }]
-    } as any)
+    })
 
     const computedRef = childStore.parentObj as { value: unknown }
 
@@ -334,9 +349,9 @@ describe('StoreExtension', () => {
 
     const childStore: any = { $id: 'child', _customProperties: new Set(), $state: {} }
 
-    new StoreExtension(childStore, {
+    createStoreExtension(childStore, {
       parentsStores: [{ build: () => parent }]
-    } as any)
+    })
 
     expect((childStore.tags as any).value).toBe(parent.tags)
   })
@@ -362,7 +377,7 @@ describe('StoreExtension', () => {
       propertiesToRename: { title: 'globalTitle' }
     }
 
-    const ext = new StoreExtension(childStore, options)
+    const ext = createStoreExtension(childStore, options)
 
     // ParentStore-level renaming takes precedence
     expect(typeof childStore.parentFetch).toBe('function')
@@ -396,7 +411,7 @@ describe('StoreExtension', () => {
       }]
     }
 
-    new StoreExtension(childStore, options)
+    createStoreExtension(childStore, options)
 
     childStore.save()
     expect(calls).toEqual(['parent', 'child'])
@@ -417,9 +432,9 @@ describe('StoreExtension', () => {
       existingAction: () => 'child'
     }
 
-    new StoreExtension(childStore, {
+    createStoreExtension(childStore, {
       parentsStores: [{ build: () => parent }]
-    } as any)
+    })
 
     // child action is untouched
     expect(childStore.existingAction()).toBe('child')
@@ -439,9 +454,9 @@ describe('StoreExtension', () => {
       $state: { sharedProp: 'childVal' }
     }
 
-    const ext = new StoreExtension(childStore, {
+    const ext = createStoreExtension(childStore, {
       parentsStores: [{ build: () => parent }]
-    } as any)
+    })
 
     expect(ext.state.sharedProp).toBe('childVal')
     errorSpy.mockRestore()
@@ -484,7 +499,7 @@ describe('StoreExtension', () => {
       ]
     }
 
-    const ext = new StoreExtension(childStore, options)
+    const ext = createStoreExtension(childStore, options)
 
     expect(typeof childStore.addList).toBe('function')
     expect(typeof childStore.addUser).toBe('function')
@@ -508,12 +523,12 @@ describe('StoreExtension', () => {
       $state: {}
     }
 
-    new StoreExtension(childStore, {
+    createStoreExtension(childStore, {
       parentsStores: [
         { build: () => parent1 },
         { build: () => parent2 }
       ]
-    } as any)
+    })
 
     expect(typeof childStore.resetParentStores).toBe('function')
     childStore.resetParentStores()

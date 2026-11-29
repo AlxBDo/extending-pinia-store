@@ -1,13 +1,14 @@
 import StoreExtension from "../core/StoreExtension";
-import { PluginSubscriber } from "pinia-plugin-subscription/helpers";
+import { StoreSubscriber } from "pinia-plugin-subscription/helpers";
 import type { ExtendedStoreOptions } from "../types/store";
 import { pluginName } from "../utils/constants";
 
 
-class ExtendsPiniaStore extends PluginSubscriber<StoreExtension> {
+class ExtendsPiniaStore extends StoreSubscriber<StoreExtension> {
+    protected _name = pluginName;
+
     constructor() {
         super(
-            pluginName,
             StoreExtension.customizeStore.bind(StoreExtension)
         )
     }
