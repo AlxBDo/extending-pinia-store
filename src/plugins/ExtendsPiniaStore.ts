@@ -8,9 +8,7 @@ class ExtendsPiniaStore extends StoreSubscriber<StoreExtension> {
     protected _name = pluginName;
 
     constructor() {
-        super(
-            StoreExtension.customizeStore.bind(StoreExtension)
-        )
+        super(StoreExtension)
     }
 }
 
