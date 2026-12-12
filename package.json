@@ -1,7 +1,7 @@
 {
   "name": "pinia-plugin-extending-store",
   "description": "A Pinia plugin to create reusable stores that can extend other Pinia stores.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "type": "module",
   "author": "Alexandre Bidaud <alexbidaud85@gmail.com> (https://github.com/AlxBDo)",
   "license": "MIT",
@@ -15,7 +15,7 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/types/main.d.ts",
+      "types": "./dist/lib/main.d.ts",
       "import": "./dist/pinia-plugin-extending-store.js"
     },
     "./stores": {
@@ -27,7 +27,7 @@
     }
   },
   "main": "./dist/pinia-plugin-extending-store.js",
-  "types": "./dist/types/index.d.ts",
+  "types": "./dist/lib/main.d.ts",
   "files": [
     "dist",
     "CHANGELOG.md",
@@ -42,14 +42,14 @@
     "provenance": true
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --config vite.demo.config.ts",
     "build": "vitest && vite build && tsc --emitDeclarationOnly --outDir dist",
     "preview": "vite preview",
     "test": "vitest",
     "coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "pinia-plugin-subscription": "^1.0.0-beta.14"
+    "pinia-plugin-subscription": "^1.0.0"
   },
   "peerDependencies": {
     "pinia": "^3.0.2",
@@ -60,7 +60,7 @@
     "@vitejs/plugin-vue": "^6.0.1",
     "@vitest/coverage-v8": "^4.1.11",
     "@vue/tsconfig": "^0.8.1",
-    "pinia-plugin-state-snapshots": "^1.0.0-beta.1",
+    "pinia-plugin-state-snapshots": "^1.0.0",
     "pinia-plugin-subscription-devtools": "^1.0.0-beta.1",
     "typescript": "~5.9.3",
     "vite": "^7.2.4",

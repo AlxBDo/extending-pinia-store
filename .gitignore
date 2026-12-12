@@ -27,7 +27,4 @@ dist-ssr
 
 # Not lib
 plugin-declaration.ts
-src/App.vue
-src/assets
-src/components
-src/stores/experiments
+src/demo/
