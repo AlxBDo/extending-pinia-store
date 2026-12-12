@@ -84,15 +84,15 @@ export default class StoreExtension extends EnhancedStore {
             return
         }
 
-        if (!Array.isArray(this.extensionOptions.parentsStores)) {
-            Object.entries(this.extensionOptions.parentsStores).forEach(([key, store]) => {
-                this.buildAndAddParentStore(new ParentStore(key, store as ParentStoreType))
+        if (Array.isArray(this.extensionOptions.parentsStores)) {
+            this.extensionOptions.parentsStores.forEach(store => {
+                this.buildAndAddParentStore(store)
             })
             return
         }
 
-        this.extensionOptions.parentsStores.forEach(store => {
-            this.buildAndAddParentStore(store)
+        Object.entries(this.extensionOptions.parentsStores).forEach(([key, store]) => {
+            this.buildAndAddParentStore(new ParentStore(key, store as ParentStoreType))
         })
     }
 
