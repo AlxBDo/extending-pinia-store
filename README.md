@@ -111,46 +111,79 @@ export const useOptionApiStore = defineAStore<OptionApiStore, OptionApiState>(
 
 The parent store (`useItemStore`) state and selected actions will be made available on the `useOptionApiStore` instance according to the configured options.
 
-#### Setup API example (from `src/stores/experiments/user.ts`)
+#### Setup API example (from `src/demo/stores/contact.ts`)
 
 ```ts
-import ParentStore from "../../plugins/parentStore"
 import { defineAStoreCtx, getEnhancedStore } from "pinia-plugin-subscription"
-import { ref, computed } from 'vue'
+import { isEmpty } from "pinia-plugin-subscription/helpers"
+import {
+  useContactInformationStore, useErrorsStore, useIdentityStore, useResourceIdStore
+} from "pinia-plugin-extending-store/stores"
+import type {
+  ContactInformationState, ContactInformationStore, ErrorsState, ErrorsStore,
+  IdentityState, ResourceId
+} from "pinia-plugin-extending-store/types"
+import { computed } from 'vue'
+import type { Contact } from '../models/contact'
 
-export const useUserStore = (id?: string) => defineAStoreCtx<UserStore, UserState>(
-  id ?? 'user',
+interface ItemStore {
+  setData: (data: Partial<ContactState>) => void
+}
+
+export interface ContactStore extends Omit<ContactInformationStore, 'setData'>, ErrorsStore, ItemStore {
+  contact: Contact
+}
+
+export interface ContactState extends ContactInformationState, ErrorsState, IdentityState, ResourceId {}
+
+export const useContactStore = (id?: string) => defineAStoreCtx<ContactStore, ContactState>(
+  id ?? 'contact',
   (ctx) => {
-    const lists = ref<List[]>()
-    const password = ref<string>()
+    const contact = computed(() => {
+      const store = getStore()
+      return {
+        '@id': store['@id'],
+        id: store.id,
+        email: store.email,
+        firstname: store.firstname,
+        lastname: store.lastname
+      }
+    })
 
-    const user = computed(() => ({
-      ...(getEnhancedStore<ContactStore, ContactState>(ctx)?.contact ?? {}),
-      password: password.value
-    }))
-
-    function setData(data: UserState) {
-      if (data.lists) { lists.value = data.lists }
-      if (data.password) { password.value = data.password }
+    function getStore() {
+      return getEnhancedStore<ContactStore & ContactState>(ctx)
     }
 
-    return { lists, password, setData, user }
+    function setData(data: Partial<ContactState>, strictValidation: boolean = true) {
+      if (isEmpty(data.email) && strictValidation) {
+        getStore().addError({ id: id + '-email', message: 'Email is required' })
+      }
+    }
+
+    return { contact, setData }
   },
   {
-    parentsStores: [ createParentStore('userContact', useContactStore, { actionsToExtends: ['setData'] }) ]
+    actionsToExtends: ['setData'],
+    parentsStores: {
+      [`${id}ResourceId`]: useResourceIdStore,
+      [`${id}ContactInformation`]: useContactInformationStore,
+      [`${id}Identity`]: useIdentityStore,
+      [`${id}Errors`]: useErrorsStore
+    }
   }
 )()
 ```
 
 Notes:
-- `ParentStore('userContact', useContactStore, { actionsToExtends: ['setData'] })` will build an actual parent store id by concatenating `'userContact'` with the child id (so the child can extend a per-child parent).
+- The parent stores provide resource identifiers, contact information, identity fields and errors.
 - `actionsToExtends: ['setData']` tells the extension logic to merge or chain the `setData` action from parents into the child.
 
 #### Multiple parent stores example (composing multiple stores without collisions)
 
 ```ts
-import createParentStore from 'pinia-plugin-extending-store'
-import { defineAStore, useCollectionStore } from 'pinia-plugin-extending-store'
+import { createParentStore } from 'pinia-plugin-extending-store'
+import { useCollectionStore } from 'pinia-plugin-extending-store/stores'
+import { defineAStore } from 'pinia-plugin-subscription'
 
 export const useListsStore = (id?: string) => defineAStore(
   id ?? 'lists',
@@ -158,7 +191,7 @@ export const useListsStore = (id?: string) => defineAStore(
   {
     parentsStores: [
       createParentStore(
-        (id ?? 'lists') + 'listsCollection',
+        'listsCollection',
         useCollectionStore,
         {
           actionsToRename: { addItem: 'addList', getItems: 'getLists', setItems: 'setLists' },
@@ -169,7 +202,11 @@ export const useListsStore = (id?: string) => defineAStore(
         (id ?? 'lists') + 'UserCollection',
         useCollectionStore,
         {
-          actionsToRename: { addItem: 'addUser', getItems: 'getUsers', setItems: 'setUsers' },
+          actionsToRename: {
+            addItem: 'addUser', clear: 'clearUsers', getItem: 'getUser',
+            getItems: 'getUsers', removeItem: 'removeUser', setItems: 'setUsers',
+            updateItem: 'updateUser'
+          },
           propertiesToRename: { items: 'users' }
         }
       )
@@ -180,21 +217,34 @@ export const useListsStore = (id?: string) => defineAStore(
 
 ### Using a store in a Vue component
 
-In a `script setup` component:
+In a `script setup` component alongside the demo's `stores` directory:
 
 ```vue
 <script setup lang="ts">
-import { useUserStore } from '@/stores/experiments/user'
+import { useContactStore } from './stores/contact'
 
-const userStore = useUserStore('user123')
+const contactStore = useContactStore('contact123')
 
 // call a merged action
-userStore.setData({ firstname: 'Alex', lastname: 'B.' })
+contactStore.setData({ firstname: 'Alex', lastname: 'B.', email: 'alex@example.com' })
 
 // read a composed computed
-console.log(userStore.user)
+console.log(contactStore.contact)
 </script>
 ```
+
+### Shared stores
+
+The package provides reusable stores from `pinia-plugin-extending-store/stores`. Register the plugin before using stores that compose parents. Each factory accepts a store ID; an ID is required except for `useCollectionStore` and `useWebUserStore`, which default to `collectionStore` and `webuserStore`, respectively.
+
+| Store | State and actions |
+| --- | --- |
+| `useCollectionStore` | Maintains `items`. Use `addItem`, `getItem`, `getItems`, `setItems`, `updateItem`, `removeItem` and `clear`. Adding an item with a truthy, matching `id` or `@id` updates it. |
+| `useContactInformationStore` | Manages `contactInformations`, with `email`, `phone` and `mobilePhone` accessors. Use `addContactInformation`, `addEmail`, `addPhone`, `addMobilePhone`, `getContactInformation`, `getContactInformationValue` and `setData`. |
+| `useErrorsStore` | Manages `errors`. Use `addError`, `getErrorById`, `getErrorsByLevel`, `hasError`, `removeError` and `clearErrors`. Errors require an `id` and `message`; `level` defaults to `1`. |
+| `useIdentityStore` | Holds `firstname`, `lastname`, `birthname` and `gender`; provides `fullname`, `getFullname` and `setData`. |
+| `useResourceIdStore` | Holds resource `id` and `@id` values, updated with `setData`. |
+| `useWebUserStore` | Combines resource identifiers with `username` and `password`; provides `setData` and `updatePassword`. |
 
 ### When to use this plugin
 
