@@ -1,4 +1,4 @@
-import { defineAStoreCtx, getEnhancedStore } from "pinia-plugin-subscription";
+import { defineAStore, getEnhancedStore } from "pinia-plugin-subscription";
 import { useCollectionStore } from './collection'
 import ParentStore from '../plugins/parentStore'
 import type { CollectionState } from '../types/collection'
@@ -12,7 +12,7 @@ import { computed } from "vue";
  */
 export const useContactInformationStore = (
     id: string
-) => defineAStoreCtx<ContactInformationStore, CollectionState<ContactInformation>>(id, (ctx) => {
+) => defineAStore<ContactInformationStore, CollectionState<ContactInformation>>(id, (ctx) => {
     const email = computed({
         get: () => getContactInformationValue('email'),
         set: (value: string) => addEmail('email', value)
@@ -91,7 +91,7 @@ export const useContactInformationStore = (
     }
 
     function getStore() {
-        return getEnhancedStore<ContactInformationStore & CollectionState<ContactInformation>>(ctx)
+        return getEnhancedStore<ContactInformationStore & CollectionState<ContactInformation>>(ctx!)
     }
 
     /**

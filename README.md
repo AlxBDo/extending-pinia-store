@@ -4,6 +4,7 @@ Plugin that extends Pinia stores (built on top of `pinia-plugin-subscription`) t
 
 ## Key ideas:
 - Extend a "child" store with state, getters and actions from one or more "parent" stores.
+- Typing inheritance: Parent store state, getters and actions can be incorporated into child store interfaces, so the enhanced store remains fully typed across Options API and Setup API usage.
 - Support both Options API and Setup API style stores created with `defineAStore` (from `pinia-plugin-subscription`).
 
 ## Features
@@ -241,7 +242,7 @@ The package provides reusable stores from `pinia-plugin-extending-store/stores`.
 | --- | --- |
 | `useCollectionStore` | Maintains `items`. Use `addItem`, `getItem`, `getItems`, `setItems`, `updateItem`, `removeItem` and `clear`. Adding an item with a truthy, matching `id` or `@id` updates it. |
 | `useContactInformationStore` | Manages `contactInformations`, with `email`, `phone` and `mobilePhone` accessors. Use `addContactInformation`, `addEmail`, `addPhone`, `addMobilePhone`, `getContactInformation`, `getContactInformationValue` and `setData`. |
-| `useErrorsStore` | Manages `errors`. Use `addError`, `getErrorById`, `getErrorsByLevel`, `hasError`, `removeError` and `clearErrors`. Errors require an `id` and `message`; `level` defaults to `1`. |
+| `useErrorsStore` | Manages `errors`. Use `addError`, `getById`, `getByLevel`, `hasError`, `removeError` and `clearErrors`. Errors require an `id` and `message`; `level` defaults to `1`. |
 | `useIdentityStore` | Holds `firstname`, `lastname`, `birthname` and `gender`; provides `fullname`, `getFullname` and `setData`. |
 | `useResourceIdStore` | Holds resource `id` and `@id` values, updated with `setData`. |
 | `useWebUserStore` | Combines resource identifiers with `username` and `password`; provides `setData` and `updatePassword`. |
