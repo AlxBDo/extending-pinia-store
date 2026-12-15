@@ -1,4 +1,4 @@
-import { defineAStoreCtx, getEnhancedStore } from "pinia-plugin-subscription";
+import { defineAStore, getEnhancedStore } from "pinia-plugin-subscription";
 import { isEmpty } from "pinia-plugin-subscription/helpers";
 import { useCollectionStore } from "./collection";
 import ParentStore from "../plugins/parentStore";
@@ -12,7 +12,7 @@ interface ErrorStoreCtx<TError extends IError = IError> {
 
 
 export const useErrorsStore = <TError extends IError = IError>(id: string) =>
-    defineAStoreCtx<ErrorsStore<TError> & ErrorStoreCtx<TError>, ErrorsState<TError>>(
+    defineAStore<ErrorsStore<TError> & ErrorStoreCtx<TError>, ErrorsState<TError>>(
         id,
         (ctx) => {
             function addError(error: TError): void {
@@ -24,32 +24,36 @@ export const useErrorsStore = <TError extends IError = IError>(id: string) =>
                     error.level = 1
                 }
 
-                !getErrorById(error.id) && getStore()?.setError(error)
+                !getById(error.id) && getStore()?.setError(error)
             }
 
-            function getErrorById(errorId: string): TError | undefined {
+            function getById(errorId: string): TError | undefined {
                 if (!isEmpty(errorId)) {
                     return getStore()?.getError({ id: errorId }) as TError | undefined
                 }
             }
 
-            function getErrorsByLevel(value: number, comparison: ComparisonNumber = '>='): TError[] | undefined {
+            function getByLevel(value: number, comparison: ComparisonNumber = '>='): TError[] | undefined {
                 return getStore()?.getErrors({ level: value } as Partial<TError>, comparison) as TError[] | undefined;
             }
 
             function getStore() {
-                return getEnhancedStore<ErrorsStore<TError> & ErrorStoreCtx<TError> & ErrorsState<TError>>(ctx)
+                return getEnhancedStore<ErrorsStore<TError> & ErrorStoreCtx<TError> & ErrorsState<TError>>(ctx!)
             }
 
             function hasError(level: number = 0): boolean {
-                return !isEmpty(getErrorsByLevel(level))
+                return !isEmpty(getByLevel(level))
             }
 
 
             return {
                 addError,
-                getErrorById,
-                getErrorsByLevel,
+                getById,
+                getByLevel,
+                /** Deprecated: Use getById instead */
+                getErrorById: getById,
+                /** Deprecated: Use getByLevel instead */
+                getErrorsByLevel: getByLevel,
                 hasError
             }
         },

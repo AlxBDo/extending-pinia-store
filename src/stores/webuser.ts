@@ -30,8 +30,7 @@ export const useWebUserStore = (id?: string) => defineAStore<WebUserStore, WebUs
         }
     },
     {
-        actionsToExtends: ['setData'],
         overrideReset: true,
-        parentsStores: [new ParentStore('resourceId', useResourceIdStore)]
+        parentsStores: [new ParentStore('resourceId', useResourceIdStore, { actionsToExtends: ['setData'] })]
     }
 )()

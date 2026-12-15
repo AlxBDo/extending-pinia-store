@@ -27,4 +27,4 @@ dist-ssr
 
 # Not lib
 plugin-declaration.ts
-src/demo/
+src/demo/components/examples/user

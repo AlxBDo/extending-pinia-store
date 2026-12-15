@@ -12,6 +12,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/types"],
-  "exclude": ["src/types/list.ts", "src/types/module.ts", "src/core"]
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "src/demo/**", 
+    "src/tests/**"
+  ]
 }
