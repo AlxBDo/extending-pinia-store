@@ -1,4 +1,4 @@
-import { defineAStore, getEnhancedStore } from "pinia-plugin-subscription";
+import { defineAStoreCtx, getEnhancedStore } from "pinia-plugin-subscription";
 import { isEmpty } from "pinia-plugin-subscription/helpers";
 import { useCollectionStore } from "./collection";
 import ParentStore from "../plugins/parentStore";
@@ -12,7 +12,7 @@ interface ErrorStoreCtx<TError extends IError = IError> {
 
 
 export const useErrorsStore = <TError extends IError = IError>(id: string) =>
-    defineAStore<ErrorsStore<TError> & ErrorStoreCtx<TError>, ErrorsState<TError>>(
+    defineAStoreCtx<ErrorsStore<TError> & ErrorStoreCtx<TError>, ErrorsState<TError>>(
         id,
         (ctx) => {
             function addError(error: TError): void {
@@ -38,7 +38,7 @@ export const useErrorsStore = <TError extends IError = IError>(id: string) =>
             }
 
             function getStore() {
-                return getEnhancedStore<ErrorsStore<TError> & ErrorStoreCtx<TError> & ErrorsState<TError>>(ctx!)
+                return getEnhancedStore<ErrorsStore<TError> & ErrorStoreCtx<TError> & ErrorsState<TError>>(ctx)
             }
 
             function hasError(level: number = 0): boolean {
