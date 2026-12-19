@@ -43,76 +43,49 @@ app.use(pinia)
 app.mount('#app')
 ```
 
-## How it works (high level)
-- The project provides `ExtendsPiniaStore` (a `PluginSubscriber`) which will be invoked by `pinia-plugin-subscription` when a store is created.
-- The core logic is in `src/core/StoreExtension.ts` which duplicates state, computed properties and actions from parent stores into the child store.
-- Parent stores are described by an object (`{ myStoreId: useMyStore, ... }`) or with the helper `createParentStore` which builds parent store IDs dynamically using the child's id.
-
-### Store options (API)
-
-The plugin uses an extended store options shape defined in `src/types/store.ts`.
-
-#### Store-level options (`ExtendedStoreOptions`)
-- `parentsStores: ParentStoreInterface[] | { [key: string]: store }` — array of `ParentStore` instances (use `createParentStore` helper function) or object where the name of each property defines the Store's ID, and their value is the Store's constructor function (`{ myStoreId: useMyStore, ... }`).
-- `actionsToExtends?: string[]` — default list of parent actions that should be chained/merged into the child.
-- `actionsToRename?: Record<string, string>` — *(Deprecated: use `ParentStoreOptions` instead)* rename parent actions when adding them to the child.
-- `propertiesToRename?: Record<string, string>` — *(Deprecated: use `ParentStoreOptions` instead)* rename parent state properties when adding them to the child.
-
-#### Per-parent options (`ParentStoreOptions`)
-You can pass options directly to each parent store as a 3rd `createParentStore` function parameter:
-`createParentStore(id, storeConstructor, parentStoreOptions)`:
-
-- `actionsToRename?: Record<string, string>` — rename parent actions specifically for this parent store. Takes priority over store-level `actionsToRename`.
-- `propertiesToRename?: Record<string, string>` — rename parent state properties specifically for this parent store. Takes priority over store-level `propertiesToRename`.
-- `actionsToExtends?: string[]` — list of actions from this specific parent store to chain/merge with the child.
-
-#### Action chaining behavior
-When an action exists on both a parent and child store and is listed in `actionsToExtends` (either store-level or on `ParentStoreOptions`), the parent action runs first, then the child action runs right after — synchronously, without waiting for the parent action's result even if it returns a promise. The chained action does not return a value.
-
-#### Conflict handling & diagnostics
-If an action or state property from a parent store already exists on the child store and is not marked in `actionsToExtends` or renamed:
-- The conflict is detected without overwriting the child store property.
-- A descriptive error is logged in the console via `PluginConsole` explaining which property conflicted and recommending to use `actionsToRename`, `propertiesToRename`, or `actionsToExtends`.
-
 ### Examples
 
-#### Option API example (from `src/stores/experiments/optionApi.ts`)
+#### UseListsStore example (from `src/stores/experiments/lists.ts`)
 
 ```ts
-//import { createParentStore } from "pinia-plugin-extending-store"
 import { defineAStore } from "pinia-plugin-subscription"
-import { useItemStore, type IItemStore, type IItemStoreState } from "./item"
+import { createParentStore } from "pinia-plugin-extending-store"
+import { useCollectionStore } from "pinia-plugin-extending-store/stores"
 
-export interface OptionApiState extends IItemStoreState {
-  test?: string
+import type { CollectionStoreMethods, SearchCollectionCriteria } from "pinia-plugin-extending-store/types"
+import type { List } from "../models/list"
+
+
+export interface ListsStoreMethods extends Omit<CollectionStoreMethods, 'getItems' | 'setItems'> {
+    addList: (list: List) => void
+    getLists: (criteria?: SearchCollectionCriteria) => List[]
+    setLists: (lists: List[]) => void
 }
 
-export interface OptionApiStore extends IItemStore {
-  logTest: () => void
-  setTest: (testData: OptionApiState) => void
-}
+export interface ListsState { lists: List[] }
 
-export const useOptionApiStore = defineAStore<OptionApiStore, OptionApiState>(
-  'optionApiStore',
-  {
-    state: () => ({ test: undefined }),
-    actions: {
-      setTest(testData: OptionApiState) {
-        if (testData.test) { this.test = testData.test }
-        this.setData && this.setData(testData)
-      }
+
+export const useListsStore = (id?: string) => defineAStore<ListsStoreMethods, ListsState>(
+    id ?? 'lists',
+    () => ({}),
+    {
+        parentsStores: [
+            createParentStore(
+                `${id ?? 'lists'}CollectionStore`,
+                useCollectionStore,
+                {
+                    actionsToRename: { addItem: 'addList', getItems: 'getLists', setItems: 'setLists' },
+                    propertiesToRename: { items: 'lists' }
+                }
+            )
+        ]
     }
-  },
-  {
-    // parent store is created from `useItemStore` and prefixed with 'optionApi' + childId
-    parentsStores: { optionApi: useItemStore } // or  [ createParentStore('optionApi', useItemStore) ]
-  }
-)
+)()
 ```
 
-The parent store (`useItemStore`) state and selected actions will be made available on the `useOptionApiStore` instance according to the configured options.
+The parent store (`useCollectionStore`) state and selected actions will be made available on the `useListsStore` instance according to the configured options.
 
-#### Setup API example (from `src/demo/stores/contact.ts`)
+#### Multiple parent stores example (composing multiple stores without collisions ; from `src/demo/stores/contact.ts`)
 
 ```ts
 import { defineAStoreCtx, getEnhancedStore } from "pinia-plugin-subscription"
@@ -179,42 +152,6 @@ Notes:
 - The parent stores provide resource identifiers, contact information, identity fields and errors.
 - `actionsToExtends: ['setData']` tells the extension logic to merge or chain the `setData` action from parents into the child.
 
-#### Multiple parent stores example (composing multiple stores without collisions)
-
-```ts
-import { createParentStore } from 'pinia-plugin-extending-store'
-import { useCollectionStore } from 'pinia-plugin-extending-store/stores'
-import { defineAStore } from 'pinia-plugin-subscription'
-
-export const useListsStore = (id?: string) => defineAStore(
-  id ?? 'lists',
-  () => ({}),
-  {
-    parentsStores: [
-      createParentStore(
-        'listsCollection',
-        useCollectionStore,
-        {
-          actionsToRename: { addItem: 'addList', getItems: 'getLists', setItems: 'setLists' },
-          propertiesToRename: { items: 'lists' }
-        }
-      ),
-      createParentStore(
-        (id ?? 'lists') + 'UserCollection',
-        useCollectionStore,
-        {
-          actionsToRename: {
-            addItem: 'addUser', clear: 'clearUsers', getItem: 'getUser',
-            getItems: 'getUsers', removeItem: 'removeUser', setItems: 'setUsers',
-            updateItem: 'updateUser'
-          },
-          propertiesToRename: { items: 'users' }
-        }
-      )
-    ]
-  }
-)()
-```
 
 ### Using a store in a Vue component
 
@@ -233,6 +170,37 @@ contactStore.setData({ firstname: 'Alex', lastname: 'B.', email: 'alex@example.c
 console.log(contactStore.contact)
 </script>
 ```
+
+## How it works (high level)
+- The project provides `ExtendsPiniaStore` (a `PluginSubscriber`) which will be invoked by `pinia-plugin-subscription` when a store is created.
+- The core logic is in `src/core/StoreExtension.ts` which duplicates state, computed properties and actions from parent stores into the child store.
+- Parent stores are described by an object (`{ myStoreId: useMyStore, ... }`) or with the helper `createParentStore` which builds parent store IDs dynamically using the child's id.
+
+### Store options (API)
+
+The plugin uses an extended store options shape defined in `src/types/store.ts`.
+
+#### Store-level options (`ExtendedStoreOptions`)
+- `parentsStores: ParentStoreInterface[] | { [key: string]: store }` — array of `ParentStore` instances (use `createParentStore` helper function) or object where the name of each property defines the Store's ID, and their value is the Store's constructor function (`{ myStoreId: useMyStore, ... }`).
+- `actionsToExtends?: string[]` — default list of parent actions that should be chained/merged into the child.
+- `actionsToRename?: Record<string, string>` — *(Deprecated: use `ParentStoreOptions` instead)* rename parent actions when adding them to the child.
+- `propertiesToRename?: Record<string, string>` — *(Deprecated: use `ParentStoreOptions` instead)* rename parent state properties when adding them to the child.
+
+#### Per-parent options (`ParentStoreOptions`)
+You can pass options directly to each parent store as a 3rd `createParentStore` function parameter:
+`createParentStore(id, storeConstructor, parentStoreOptions)`:
+
+- `actionsToRename?: Record<string, string>` — rename parent actions specifically for this parent store. Takes priority over store-level `actionsToRename`.
+- `propertiesToRename?: Record<string, string>` — rename parent state properties specifically for this parent store. Takes priority over store-level `propertiesToRename`.
+- `actionsToExtends?: string[]` — list of actions from this specific parent store to chain/merge with the child.
+
+#### Action chaining behavior
+When an action exists on both a parent and child store and is listed in `actionsToExtends` (either store-level or on `ParentStoreOptions`), the parent action runs first, then the child action runs right after — synchronously, without waiting for the parent action's result even if it returns a promise. The chained action does not return a value.
+
+#### Conflict handling & diagnostics
+If an action or state property from a parent store already exists on the child store and is not marked in `actionsToExtends` or renamed:
+- The conflict is detected without overwriting the child store property.
+- A descriptive error is logged in the console via `PluginConsole` explaining which property conflicted and recommending to use `actionsToRename`, `propertiesToRename`, or `actionsToExtends`.
 
 ### Shared stores
 
