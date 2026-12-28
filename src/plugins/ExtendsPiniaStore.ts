@@ -1,18 +1,9 @@
 import StoreExtension from "../core/StoreExtension";
-import { StoreSubscriber } from "pinia-plugin-subscription/helpers";
+import { EnhancedStoreSubscriber } from "pinia-plugin-subscription/helpers";
 import type { ExtendedStoreOptions } from "../types/store";
 import { pluginName } from "../utils/constants";
 
-
-class ExtendsPiniaStore extends StoreSubscriber<StoreExtension> {
-    protected _name = pluginName;
-
-    constructor() {
-        super(StoreExtension)
-    }
-}
-
-export default new ExtendsPiniaStore();
+export default new EnhancedStoreSubscriber<StoreExtension>(pluginName, StoreExtension);
 
 declare module 'pinia-plugin-subscription/types' {
     interface StoreOptionsExtensions extends Omit<ExtendedStoreOptions, 'propertiesToRename' | 'actionsToRename'> {

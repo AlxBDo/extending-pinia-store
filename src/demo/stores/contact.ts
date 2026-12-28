@@ -1,29 +1,21 @@
 import { useErrorsStore } from "../../stores/errors";
 import { useContactInformationStore } from "../../stores/contactInformation";
 import { useIdentityStore } from "../../stores/identity"
-import { IdentityState } from "../../types/identity"
 import { useResourceIdStore } from "../../stores/resourceId";
-import ParentStore from "../../plugins/parentStore"
 import { computed } from "vue";
 import { defineAStoreCtx, getEnhancedStore } from "pinia-plugin-subscription";
 import { isEmpty } from "pinia-plugin-subscription/helpers";
 
 import type { Contact } from "../models/contact"
-import type { ErrorsStore } from "../../types/error";
-import type { ResourceId } from "../../types/resourceId";
-import { ContactInformationState, ContactInformationStore } from "../../types/contactInformation";
-import type { ErrorsState } from "../../types/error";
+import type { ContactInformationStore, ErrorsState, ErrorsStore, IdentityState, ResourceId } from "../../types";
 
 
-interface ItemStore {
+export interface ContactStore extends Omit<ContactInformationStore, 'setData'>, ErrorsStore {
+    contact: Contact
     setData: (data: Partial<ContactState>) => void
 }
 
-export interface ContactStore extends Omit<ContactInformationStore, 'setData'>, ErrorsStore, ItemStore {
-    contact: Contact
-}
-
-export interface ContactState extends ContactInformationState, ErrorsState, IdentityState, ResourceId {
+export interface ContactState extends Contact, ErrorsState, IdentityState, ResourceId {
 }
 
 
@@ -38,7 +30,32 @@ export const useContactStore = (id?: string) => defineAStoreCtx<ContactStore, Co
                 id: store.id,
                 email: store.email,
                 firstname: store.firstname,
-                lastname: store.lastname
+                lastname: store.lastname,
+                mobilePhone: store.mobilePhone,
+                instagram: store.instagram,
+                twitter: store.twitter
+            }
+        })
+
+        const instagram = computed({
+            get() {
+                const store = getStore()
+                return store.getContactInformationValue('instagram')
+            },
+            set(value: string) {
+                const store = getStore()
+                store.addContactInformation('instagram', 'socialMedia', value)
+            }
+        })
+
+        const twitter = computed({
+            get() {
+                const store = getStore()
+                return store.getContactInformationValue('twitter')
+            },
+            set(value: string) {
+                const store = getStore()
+                store.addContactInformation('twitter', 'socialMedia', value)
             }
         })
 
@@ -51,11 +68,19 @@ export const useContactStore = (id?: string) => defineAStoreCtx<ContactStore, Co
                 const store = getStore()
                 store.addError({ id: id + '-email', message: 'Email is required' })
             }
+            if (data.instagram) {
+                instagram.value = data.instagram
+            }
+            if (data.twitter) {
+                twitter.value = data.twitter
+            }
         }
 
         return {
             contact,
-            setData
+            instagram,
+            setData,
+            twitter
         }
     },
     {

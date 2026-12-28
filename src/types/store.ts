@@ -14,6 +14,7 @@ export interface ExtendedStoreOptions {
     childId?: string
     parentsStores?: ParentStoreInterface[] | { [key: string]: ParentStore }
     propertiesToRename?: Record<string, string>
+    childStatePriority?: string[]
 }
 
 export interface ExtendedState {
@@ -26,7 +27,7 @@ export type ExtendedStore<
     TState extends StateTree = StateTree
 > = CustomStore<TStore, TState> & ExtendedStoreOptions & ExtendedStoreActions
 
-export type ParentStoreOptions = Omit<ExtendedStoreOptions, 'childId' | 'parentsStores'>
+export type ParentStoreOptions = Omit<ExtendedStoreOptions, 'childId' | 'parentsStores' | 'childStatePriority'>
 
 /**
  * Store instance whose state and actions include those inherited from its parent stores.

@@ -16,7 +16,7 @@ StateSnapshotsSubscriber.overrideReset = true
 pinia.use(
     createPlugin(
         [ExtendsPiniaStore, StateSnapshotsSubscriber],
-        { tracerHandler: registry.tracerHandler }
+        { eventsRegistry: registry.eventsRegistry }
     )
 )
 
