@@ -30,6 +30,7 @@ vi.mock('pinia-plugin-subscription/helpers', () => ({
       this.store = store
       this.options = enhancedOptions?.storeOptions ?? {}
       this.state = store.$state ?? {}
+      this.store._p = { state: { __v_isRef: true, value: {} } }
       this.store._customProperties = this.store._customProperties ?? new Set()
     }
 
@@ -49,7 +50,8 @@ vi.mock('pinia-plugin-subscription/helpers', () => ({
     stateHas(key: string) { return key in this.state }
     isOptionApi() { return this.store._isOptionsAPI === true }
     getValue(value: any) { return value?.__v_isRef ? value.value : value }
-    trace(namespace: string, payload?: any) { /* no-op */ }
+    emit() { /* no-op */ }
+    reportError(_store: any, _namespace: string, error: unknown) { throw error }
   }
 }))
 
@@ -451,6 +453,7 @@ describe('StoreExtension', () => {
     const childStore: any = {
       $id: 'child',
       _customProperties: new Set(),
+      sharedProp: 'childVal',
       $state: { sharedProp: 'childVal' }
     }
 

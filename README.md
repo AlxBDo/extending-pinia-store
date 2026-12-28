@@ -185,6 +185,7 @@ The plugin uses an extended store options shape defined in `src/types/store.ts`.
 - `actionsToExtends?: string[]` — default list of parent actions that should be chained/merged into the child.
 - `actionsToRename?: Record<string, string>` — *(Deprecated: use `ParentStoreOptions` instead)* rename parent actions when adding them to the child.
 - `propertiesToRename?: Record<string, string>` — *(Deprecated: use `ParentStoreOptions` instead)* rename parent state properties when adding them to the child.
+- `childStatePriority?: string[]` — child state property names to retain instead of extending a matching parent property. Use the child-facing name after any renaming.
 
 #### Per-parent options (`ParentStoreOptions`)
 You can pass options directly to each parent store as a 3rd `createParentStore` function parameter:
@@ -198,9 +199,21 @@ You can pass options directly to each parent store as a 3rd `createParentStore` 
 When an action exists on both a parent and child store and is listed in `actionsToExtends` (either store-level or on `ParentStoreOptions`), the parent action runs first, then the child action runs right after — synchronously, without waiting for the parent action's result even if it returns a promise. The chained action does not return a value.
 
 #### Conflict handling & diagnostics
-If an action or state property from a parent store already exists on the child store and is not marked in `actionsToExtends` or renamed:
-- The conflict is detected without overwriting the child store property.
-- A descriptive error is logged in the console via `PluginConsole` explaining which property conflicted and recommending to use `actionsToRename`, `propertiesToRename`, or `actionsToExtends`.
+Actions and state properties declared by a Setup store child are not overwritten on conflict, unless an action is listed in `actionsToExtends`. A warning recommends renaming the conflicting property or configuring action extension. When multiple parents target the same state property, the first parent retains it.
+
+Pinia exposes every preloaded state key as a store property for Options stores, including keys that are not declared by the child. These keys cannot be distinguished from actual child declarations. By default, matching keys are therefore linked to the parent, including actual collisions. List child-facing keys in `childStatePriority` to retain the child's independent state instead:
+
+```ts
+{
+  parentsStores: [createParentStore('collection', useCollectionStore, {
+    propertiesToRename: { items: 'lists' }
+  })],
+  childStatePriority: ['lists']
+}
+```
+
+#### SSR and preloaded state
+Inherited state links, including renamed properties, are restored when a child is created from serialized or preloaded Pinia state. If both stores already have a value for the same inherited property, the parent's value takes priority. If the parent has no existing state key when it is built, the child's value is retained and linked to the parent. This also applies to an ambiguous Options store collision with a newly created parent; use `childStatePriority` to keep that property independent.
 
 ### Shared stores
 
