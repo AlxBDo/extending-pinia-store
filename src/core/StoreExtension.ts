@@ -1,5 +1,5 @@
 import { computed, isRef, toRef } from "vue";
-import { isEmpty, EnhancedStore, traceGroups } from "pinia-plugin-subscription/helpers";
+import { isEmpty, EnhancedStore } from "pinia-plugin-subscription/helpers";
 import ParentStore from "../plugins/parentStore"
 import { pluginName } from "../utils/constants";
 import type { StateTree, Store as PiniaStore } from "pinia";
@@ -16,7 +16,6 @@ type DynamicState = StateTree & Record<string, unknown>
 const isProd = import.meta.env.PROD
 
 export default class StoreExtension extends EnhancedStore {
-    private _actionSeq = 0
     protected override _name: string = 'StoreExtension'
     private _extendedActions?: Set<string>
     private _parentsStores: CustomStore<Record<string, never>, StateTree>[] = []
@@ -173,7 +172,11 @@ Use the ParentStoreOptions : "actionsToExtends" option, to extend this action, o
                 }
             }
         } catch (error) {
-            this.traceError(`parentsStore:${storeToExtend.$id}:extendsAction:${key}:error`, error)
+            this.reportError(
+                this._store,
+                `debug:parentsStore:${storeToExtend.$id}:extendsAction:${key}:error`,
+                error
+            )
         }
     }
 
@@ -215,14 +218,14 @@ State property "${childStoreKey}" of "${storeToExtend.$id ?? 'unknown store'}" i
                         extendedStores.push(parentStore.$id)
                     }
                 } catch (error) {
-                    this.traceError(`extends:parentsStores:${ste?.$id}:error`, error, this.extendedStore.$id)
+                    this.reportError(this._store, `debug:extends:parentsStores:${ste?.$id}:error`, error)
                 }
             })
-            this.trace('parentsStores:extended', this.extendedStore.$id, () => ({
+            this.emit(this._store, 'debug:parentsStores:extended', () => ({
                 extendedStores
             }))
         } catch (error) {
-            this.traceError('parentsStores:extended:error', error, this.extendedStore.$id)
+            this.reportError(this._store, 'debug:parentsStores:extended:error', error)
         }
     }
 
@@ -275,9 +278,8 @@ State property "${childStoreKey}" of "${storeToExtend.$id ?? 'unknown store'}" i
         if (Array.isArray(parentStores) && parentStores.length) {
             parentStores.forEach(store => {
                 store?.$reset?.()
-                this.trace(`reset:parentStore:${store.$id}`, this.extendedStore.$id, () => ({
-                    $state: store.$state,
-                    groupId: traceGroups.reset(this.extendedStore.$id, ++this._actionSeq)
+                this.emit(this._store, `debug:reset:parentStore:${store.$id}`, () => ({
+                    $state: store.$state
                 }))
             })
         }

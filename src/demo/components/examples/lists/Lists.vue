@@ -1,31 +1,14 @@
 <script lang="ts" setup>
-import type { List } from '../../../models/list'
-
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { useListsStore } from '../../../stores/lists.ts'
-
 import AddList from './demo/AddList.vue'
 import DisplayResult from '../displayResult/DisplayResult.vue'
 import GetById from './demo/GetById.vue'
 import GetItems from './demo/GetItems.vue'
 import RemoveList from './demo/RemoveList.vue'
-import SectionSelector from '../SectionSelector.vue'
-import StoreCreation from './explanation/StoreCreation.vue'
-import SyntaxStoreSelector from '../SyntaxStoreSelector.vue'
-import UseStore from './explanation/UseStore.vue'
 
 
-const activeSection = ref<'explanation' | 'forms'>('explanation')
-const isOptionApi = ref(false)
 const listTypeLabels = ['wish', 'shopping', 'task']
-
-function isOptionApiToggle() {
-    isOptionApi.value = !isOptionApi.value
-}
-
-function setActiveSection(section: 'explanation' | 'forms') {
-    activeSection.value = section
-}
 
 function resetStore() {
     listsStore.$reset()
@@ -41,18 +24,6 @@ if (!listsStore.lists.length) {
         { id: 3, name: 'My third list', type: '2' }
     ])
 }
-
-if (!listsStore.users.length) {
-    listsStore.setUsers([
-        { id: 1, username: 'user1@mail.com' },
-        { id: 2, username: 'user2@mail.com' }
-    ])
-}
-
-setTimeout(() => {
-    listsStore.addUser({ id: 3, username: 'user3@mail.com' })
-    console.log('Lists.vue - listStore.user', listsStore.users, listsStore.getUsers(), listsStore)
-}, 1000)
 </script>
 
 <template>
